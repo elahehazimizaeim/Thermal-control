@@ -1,8 +1,6 @@
 from __future__ import annotations
-
 from dataclasses import dataclass, field
 from typing import Dict, List
-
 from abc import ABC, abstractmethod
 
 
@@ -19,8 +17,6 @@ SIGMA = 5.670374419e-8  # Stefan-Boltzmann [W/m².K⁴]
 
 @dataclass
 class MissionRequirements:
-    """Mission level requirements."""
-
     orbit_altitude_km: float = 600.0
     mission_duration_years: float = 5.0
     eclipse_duration_min: float = 35.0
@@ -28,25 +24,19 @@ class MissionRequirements:
 
 @dataclass
 class ThermalRequirements:
-    """Thermal requirements."""
-
     operational_min_temp_C: float = -10.0
     operational_max_temp_C: float = 40.0
-
     survival_min_temp_C: float = -20.0
     survival_max_temp_C: float = 60.0
-
     heater_power_limit_W: float = 100.0
 
 
 # ============================================================
-# SUBSYSTEM BASE CLASS
+# SUBSYSTEM BASE
 # ============================================================
 
 @dataclass
 class Subsystem(ABC):
-    """Base subsystem."""
-
     name: str
     dissipated_power_W: float
 
@@ -97,8 +87,6 @@ class PayloadSubsystem(Subsystem):
 
 @dataclass
 class ThermalAnalyzer:
-    """Conceptual thermal analysis."""
-
     total_dissipated_power_W: float
     radiator_emissivity: float = 0.85
     radiator_temperature_C: float = 20.0
@@ -128,14 +116,13 @@ class ThermalSubsystem(Subsystem):
     def analyze(self) -> None:
         analyzer = ThermalAnalyzer(
             total_dissipated_power_W=self.dissipated_power_W,
-            radiator_emissivity=self.radiator_emissivity,
+            radiator_emissivity=self.radiator_emissivity
         )
 
         self.required_radiator_area_m2 = analyzer.radiator_area()
-
         self.required_heater_power_W = analyzer.heater_power(
             expected_temp_C=self.estimated_cold_case_temp_C,
-            required_temp_C=self.requirements.survival_min_temp_C,
+            required_temp_C=self.requirements.survival_min_temp_C
         )
 
         print(f"[Thermal] Radiator Area = {self.required_radiator_area_m2:.3f} m²")
@@ -158,14 +145,10 @@ class ArchitectureCandidate:
 @dataclass
 class TradeStudy:
     candidates: List[ArchitectureCandidate]
-    weights: Dict[str, float] = field(
-        default_factory=lambda: {
-            "mass": 0.25,
-            "power": 0.25,
-            "reliability": 0.30,
-            "complexity": 0.20,
-        }
-    )
+    weights: Dict[str, float] = field(default_factory=lambda: {
+        "mass": 0.25, "power": 0.25,
+        "reliability": 0.30, "complexity": 0.20
+    })
 
     def evaluate(self) -> ArchitectureCandidate:
         best_score = -1.0
@@ -173,12 +156,11 @@ class TradeStudy:
 
         for candidate in self.candidates:
             score = (
-                candidate.mass_score * self.weights["mass"]
-                + candidate.power_score * self.weights["power"]
-                + candidate.reliability_score * self.weights["reliability"]
-                + candidate.complexity_score * self.weights["complexity"]
+                candidate.mass_score * self.weights["mass"] +
+                candidate.power_score * self.weights["power"] +
+                candidate.reliability_score * self.weights["reliability"] +
+                candidate.complexity_score * self.weights["complexity"]
             )
-
             print(f"{candidate.name} Score = {score:.3f}")
 
             if score > best_score:
@@ -197,11 +179,7 @@ class VerificationModule:
     thermal: ThermalSubsystem
 
     def verify(self) -> bool:
-        heater_ok = (
-            self.thermal.required_heater_power_W
-            <= self.thermal.requirements.heater_power_limit_W
-        )
-
+        heater_ok = self.thermal.required_heater_power_W <= self.thermal.requirements.heater_power_limit_W
         print("[Verification] PASS" if heater_ok else "[Verification] FAIL")
         return heater_ok
 
@@ -213,11 +191,9 @@ class DesignIteration:
     def run(self, thermal: ThermalSubsystem) -> None:
         for i in range(self.max_iterations):
             thermal.analyze()
-
             if thermal.required_heater_power_W <= thermal.requirements.heater_power_limit_W:
                 print(f"[Iteration] Converged at iteration {i+1}")
                 break
-
             thermal.radiator_emissivity += 0.01
 
 
@@ -233,9 +209,6 @@ class Satellite:
 
     def add_subsystem(self, subsystem: Subsystem) -> None:
         self.subsystems[subsystem.name] = subsystem
-
-    def total_power_dissipation(self) -> float:
-        return sum(s.dissipated_power_W for s in self.subsystems.values())
 
     def analyze(self) -> None:
         print(f"\n===== Satellite: {self.name} =====\n")
@@ -253,26 +226,15 @@ if __name__ == "__main__":
     mission = MissionRequirements()
     thermal_req = ThermalRequirements()
 
-    # Subsystems
     power = PowerSubsystem(name="Power", dissipated_power_W=20, available_power_W=600)
     adcs = ADCSSubsystem(name="ADCS", dissipated_power_W=30)
     payload = PayloadSubsystem(name="Payload", dissipated_power_W=120)
     structure = StructureSubsystem(name="Structure", dissipated_power_W=10)
 
-    total_heat = (
-        power.dissipated_power_W
-        + adcs.dissipated_power_W
-        + payload.dissipated_power_W
-        + structure.dissipated_power_W
-    )
+    total_heat = power.dissipated_power_W + adcs.dissipated_power_W + payload.dissipated_power_W + structure.dissipated_power_W
 
-    thermal = ThermalSubsystem(
-        name="Thermal",
-        dissipated_power_W=total_heat,
-        requirements=thermal_req,
-    )
+    thermal = ThermalSubsystem(name="Thermal", dissipated_power_W=total_heat, requirements=thermal_req)
 
-    # Satellite Assembly
     sat = Satellite(name="ConceptSat", mission=mission)
     sat.add_subsystem(power)
     sat.add_subsystem(adcs)
@@ -282,24 +244,19 @@ if __name__ == "__main__":
 
     sat.analyze()
 
-    # Trade Study
     print("\n===== Trade Study =====\n")
-    study = TradeStudy(
-        candidates=[
-            ArchitectureCandidate("Passive", 9, 10, 8, 10),
-            ArchitectureCandidate("Passive+Heater", 8, 8, 10, 8),
-            ArchitectureCandidate("Active Loop", 5, 4, 9, 3),
-        ]
-    )
+    study = TradeStudy(candidates=[
+        ArchitectureCandidate("Passive", 9, 10, 8, 10),
+        ArchitectureCandidate("Passive+Heater", 8, 8, 10, 8),
+        ArchitectureCandidate("Active Loop", 5, 4, 9, 3),
+    ])
     best = study.evaluate()
     print(f"\nSelected Architecture = {best.name}")
 
-    # Design Iteration
     print("\n===== Design Iteration =====\n")
     iteration = DesignIteration()
     iteration.run(thermal)
 
-    # Verification
     print("\n===== Verification =====\n")
     verification = VerificationModule(thermal=thermal)
     verification.verify()
