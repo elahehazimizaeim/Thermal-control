@@ -20,4 +20,6 @@ jobs:
           python-version: '3.11'
 
       - name: Run Satellite Analysis
-        run: python satellite_analysis.py
+        run: |
+          python --version
+          python satellite_analysis.py
